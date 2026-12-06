@@ -106,8 +106,48 @@ class LexicographicScheduleBuilder(LexicographicScheduleBuilderBase):
 
     @staticmethod
     def _calculate_priorities(
-        names: list[str],
         adjacency_matrix: list[list[int]],
-    ):
+    ) -> list[int]:
         """Вычисляет приоритеты работ по лексикографической стратегии."""
-        pass
+        node_count = len(adjacency_matrix)
+        priorities = [0] * node_count
+        assigned_count = 0
+
+        for source_index in range(node_count):
+            if not any(adjacency_matrix[source_index]):
+                assigned_count += 1
+                priorities[source_index] = assigned_count
+
+        while assigned_count < node_count:
+            candidates: list[tuple[list[int], int]] = []
+
+            for source_index in range(node_count):
+                if priorities[source_index] != 0:
+                    continue
+
+                child_priorities = []
+                is_ready = True
+                for target_index in range(node_count):
+                    if not adjacency_matrix[source_index][target_index]:
+                        continue
+                    if priorities[target_index] == 0:
+                        is_ready = False
+                        break
+                    child_priorities.append(priorities[target_index])
+
+                if not is_ready:
+                    continue
+
+                child_priorities.sort(reverse=True)
+                candidates.append((child_priorities, source_index))
+
+            if not candidates:
+                raise ValueError(
+                    "В орграфе есть цикл, невозможно вычислить приоритеты."
+                )
+
+            _, selected_index = min(candidates)
+            assigned_count += 1
+            priorities[selected_index] = assigned_count
+
+        return priorities
