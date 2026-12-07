@@ -13,20 +13,62 @@ from schedule_board.domain.task import Task
 class LexicographicScheduleBuilder(LexicographicScheduleBuilderBase):
     """Стратегия лексикографической стратегии"""
 
-    def build(
-        self, graph: nx.DiGraph, transitive_edges: list[tuple[str, str]]
-    ) -> Schedule:
+    def build(self, graph: nx.DiGraph, transitive_edges: list[tuple[str, str]]) -> Schedule:
         """Возвращает расписание.
 
         ``transitive_edges`` — пары имён транзитивных дуг, которые передаёт оболочка.
         """
         self._validate_graph(graph, transitive_edges)
         names, adjacency_matrix = self._prepare_adjacency_matrix(graph)
-        adjacency_matrix = self._remove_transitive_edges(
-            names, adjacency_matrix, transitive_edges
-        )
+        adjacency_matrix = self._remove_transitive_edges(names, adjacency_matrix, transitive_edges)
+        reduced_graph = graph.copy()
+        reduced_graph.remove_edges_from(transitive_edges)
+
+        if not nx.is_directed_acyclic_graph(reduced_graph):
+            raise ValueError("В орграфе есть цикл, расписания нет.")
+
         priorities = self._calculate_priorities(adjacency_matrix)
-        return None
+        priority_by_name = dict(zip(names, priorities))
+        completed = set()
+        schedule = [[], []]
+        current_time = 0
+        ready_tasks = []
+
+        while len(completed) < len(names):
+            ready_tasks = []
+
+            for task_name in names:
+                if task_name in completed:
+                    continue
+
+                predecessors = list(reduced_graph.predecessors(task_name))
+
+                if all(predecessor in completed for predecessor in predecessors):
+                    ready_tasks.append(task_name)
+
+            ready_tasks.sort(
+                key=lambda task_name: priority_by_name[task_name],
+                reverse=True,
+            )
+
+            if not ready_tasks:
+                raise ValueError("В орграфе есть цикл, расписания нет.")
+
+            running_tasks = []
+
+            for executor_task_index in range(2):
+                if executor_task_index < len(ready_tasks):
+                    task_name = ready_tasks[executor_task_index]
+                    task = Task(task_name, 1)
+
+                    schedule[executor_task_index].append(ScheduleItem(task, current_time, 1))
+
+                    running_tasks.append(task_name)
+
+            current_time += 1
+            completed.update(running_tasks)
+
+        return Schedule(current_time, 2, schedule)
 
     @staticmethod
     def _validate_graph(
@@ -48,16 +90,11 @@ class LexicographicScheduleBuilder(LexicographicScheduleBuilderBase):
                 or len(edge) != 2
                 or not all(isinstance(name, str) and name for name in edge)
             ):
-                raise ValueError(
-                    "Каждая транзитивная дуга должна быть парой непустых имён работ."
-                )
+                raise ValueError("Каждая транзитивная дуга должна быть парой непустых имён работ.")
 
             if edge in seen_edges:
                 raise ValueError("Список транзитивных дуг содержит повторяющуюся дугу.")
             seen_edges.add(edge)
-
-        if not nx.is_directed_acyclic_graph(graph):
-            raise ValueError("В графе есть цикл.")
 
     @staticmethod
     def _prepare_adjacency_matrix(
@@ -142,9 +179,7 @@ class LexicographicScheduleBuilder(LexicographicScheduleBuilderBase):
                 candidates.append((child_priorities, source_index))
 
             if not candidates:
-                raise ValueError(
-                    "В орграфе есть цикл, невозможно вычислить приоритеты."
-                )
+                raise ValueError("В орграфе есть цикл, невозможно вычислить приоритеты.")
 
             _, selected_index = min(candidates)
             assigned_count += 1
