@@ -55,3 +55,32 @@ class LevelGraphValidator(LevelGraphValidatorBase):
                         queue.append(other)
             components.append(component)
         return components
+
+    def _find_cycle(self, matrix: list[list[int]]) -> list[int]:
+        """Один цикл в виде последовательности индексов вершин."""
+        size = len(matrix)
+        state = [0] * size
+        for start in range(size):
+            if state[start] != 0:
+                continue
+            stack = [(start, 0)]
+            state[start] = 1
+            path = [start]
+            while stack:
+                vertex, next_neighbour = stack[-1]
+                if next_neighbour < size:
+                    stack[-1] = (vertex, next_neighbour + 1)
+                    neighbour = next_neighbour
+                    if matrix[vertex][neighbour]:
+                        if state[neighbour] == 1:
+                            position = path.index(neighbour)
+                            return path[position:] + [neighbour]
+                        if state[neighbour] == 0:
+                            state[neighbour] = 1
+                            path.append(neighbour)
+                            stack.append((neighbour, 0))
+                else:
+                    state[vertex] = 2
+                    stack.pop()
+                    path.pop()
+        return []
