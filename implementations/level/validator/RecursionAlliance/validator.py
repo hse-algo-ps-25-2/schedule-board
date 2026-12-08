@@ -8,17 +8,39 @@ class LevelGraphValidator(LevelGraphValidatorBase):
 
     def component_count(self, graph: nx.DiGraph) -> int:
         """Число деревьев леса, ориентированного к корню"""
-        return 1
+        nodes = list(graph.nodes())
+        if not nodes:
+            return 0
+        matrix = self._adjacency_matrix(graph, nodes)
+        return len(self._weak_components(matrix))
 
     def cycle(self, graph: nx.DiGraph) -> list[str]:
         """Имена вершин одного цикла в порядке обхода.
 
         Пустой список означает, что цикла нет.
         """
-        return []
+        nodes = list(graph.nodes())
+        if not nodes:
+            return []
+        matrix = self._adjacency_matrix(graph, nodes)
+        cycle_indices = self._find_cycle(matrix)
+        return [nodes[index] for index in cycle_indices]
 
     def has_structure_violation(self, graph: nx.DiGraph) -> bool:
         """Признак нарушения структуры обратно ориентированного дерева"""
+        nodes = list(graph.nodes())
+        if not nodes:
+            return False
+        matrix = self._adjacency_matrix(graph, nodes)
+        if self._find_cycle(matrix):
+            return True
+        for row in matrix:
+            if sum(row) > 1:
+                return True
+        for component in self._weak_components(matrix):
+            sinks = [vertex for vertex in component if sum(matrix[vertex]) == 0]
+            if len(sinks) != 1:
+                return True
         return False
 
     def _adjacency_matrix(self, graph: nx.DiGraph, nodes: list[str]) -> list[list[int]]:
