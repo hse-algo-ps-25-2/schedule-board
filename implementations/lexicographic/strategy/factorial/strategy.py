@@ -207,9 +207,4 @@ class LexicographicScheduleBuilder(LexicographicScheduleBuilderBase):
 
             current_time += 1
 
-        for executor_schedule in schedule:
-            executor_schedule.append(ScheduleItem(None, current_time, 1))
-
-        current_time += 1
-
         return Schedule(current_time, executor_count, schedule)
