@@ -21,54 +21,8 @@ class LexicographicScheduleBuilder(LexicographicScheduleBuilderBase):
         self._validate_graph(graph, transitive_edges)
         names, adjacency_matrix = self._prepare_adjacency_matrix(graph)
         adjacency_matrix = self._remove_transitive_edges(names, adjacency_matrix, transitive_edges)
-        reduced_graph = graph.copy()
-        reduced_graph.remove_edges_from(transitive_edges)
-
-        if not nx.is_directed_acyclic_graph(reduced_graph):
-            raise ValueError("В орграфе есть цикл, расписания нет.")
-
         priorities = self._calculate_priorities(adjacency_matrix)
-        priority_by_name = dict(zip(names, priorities))
-        completed = set()
-        schedule = [[], []]
-        current_time = 0
-        ready_tasks = []
-
-        while len(completed) < len(names):
-            ready_tasks = []
-
-            for task_name in names:
-                if task_name in completed:
-                    continue
-
-                predecessors = list(reduced_graph.predecessors(task_name))
-
-                if all(predecessor in completed for predecessor in predecessors):
-                    ready_tasks.append(task_name)
-
-            ready_tasks.sort(
-                key=lambda task_name: priority_by_name[task_name],
-                reverse=True,
-            )
-
-            if not ready_tasks:
-                raise ValueError("В орграфе есть цикл, расписания нет.")
-
-            running_tasks = []
-
-            for executor_task_index in range(2):
-                if executor_task_index < len(ready_tasks):
-                    task_name = ready_tasks[executor_task_index]
-                    task = Task(task_name, 1)
-
-                    schedule[executor_task_index].append(ScheduleItem(task, current_time, 1))
-
-                    running_tasks.append(task_name)
-
-            current_time += 1
-            completed.update(running_tasks)
-
-        return Schedule(current_time, 2, schedule)
+        return self._build_schedule(names, adjacency_matrix, priorities)
 
     @staticmethod
     def _validate_graph(
@@ -95,6 +49,9 @@ class LexicographicScheduleBuilder(LexicographicScheduleBuilderBase):
             if edge in seen_edges:
                 raise ValueError("Список транзитивных дуг содержит повторяющуюся дугу.")
             seen_edges.add(edge)
+
+        if not nx.is_directed_acyclic_graph(graph):
+            raise ValueError("В графе есть цикл.")
 
     @staticmethod
     def _prepare_adjacency_matrix(
@@ -186,3 +143,73 @@ class LexicographicScheduleBuilder(LexicographicScheduleBuilderBase):
             priorities[selected_index] = assigned_count
 
         return priorities
+
+    @staticmethod
+    def _get_ready_tasks(
+        adjacency_matrix: list[list[int]],
+        priorities: list[int],
+        completed: set[int],
+    ) -> list[int]:
+        """Возвращает готовые работы в порядке убывания приоритетов."""
+        node_count = len(adjacency_matrix)
+        ready_tasks = []
+
+        for task_index in range(node_count):
+            if task_index in completed:
+                continue
+
+            is_ready = True
+
+            for predecessor_index in range(node_count):
+                if (
+                    adjacency_matrix[predecessor_index][task_index]
+                    and predecessor_index not in completed
+                ):
+                    is_ready = False
+                    break
+
+            if is_ready:
+                ready_tasks.append(task_index)
+
+        ready_tasks.sort(key=lambda index: priorities[index], reverse=True)
+        return ready_tasks
+
+    @staticmethod
+    def _build_schedule(
+        names: list[str],
+        adjacency_matrix: list[list[int]],
+        priorities: list[int],
+    ) -> Schedule:
+        """Строит расписание для двух исполнителей."""
+        executor_count = 2
+        schedule: list[list[ScheduleItem]] = [[], []]
+        completed: set[int] = set()
+        current_time = 0
+
+        while len(completed) < len(names):
+            ready_tasks = LexicographicScheduleBuilder._get_ready_tasks(
+                adjacency_matrix, priorities, completed
+            )
+
+            if not ready_tasks:
+                raise ValueError("В орграфе есть цикл, расписания нет.")
+
+            selected_tasks = ready_tasks[:executor_count]
+
+            for executor_index in range(executor_count):
+                if executor_index < len(selected_tasks):
+                    task_index = selected_tasks[executor_index]
+                    task = Task(names[task_index], 1)
+                    schedule[executor_index].append(ScheduleItem(task, current_time, 1))
+                    completed.add(task_index)
+                else:
+                    schedule[executor_index].append(ScheduleItem(None, current_time, 1))
+
+            current_time += 1
+
+        for executor_schedule in schedule:
+            executor_schedule.append(ScheduleItem(None, current_time, 1))
+
+        current_time += 1
+
+        return Schedule(current_time, executor_count, schedule)
