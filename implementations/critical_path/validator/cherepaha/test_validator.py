@@ -50,3 +50,32 @@ def test_cycle_in_separate_component(vertices):
     assert set(cycle) == set(vertices)
     assert all(graph.has_edge(a, b) for a, b in zip(cycle, cycle[1:], strict=False))
     assert validator.critical_path(graph) == ([], 0)
+
+
+def test_cycle_in_main_component():
+    graph = nx.DiGraph([("A", "B"), ("B", "C"), ("C", "B"), ("C", "D")])
+    nx.set_node_attributes(graph, 1, "duration")
+    validator = CriticalPathGraphValidator()
+    assert validator.component_count(graph) == 1
+    assert validator.cycle(graph) in (["B", "C", "B"], ["C", "B", "C"])
+    assert validator.critical_path(graph) == ([], 0)
+
+
+def test_multiple_cycles():
+    graph = nx.DiGraph([("A", "B"), ("B", "A"), ("B", "C"), ("C", "B")])
+    nx.set_node_attributes(graph, 1, "duration")
+    validator = CriticalPathGraphValidator()
+    cycle = validator.cycle(graph)
+    assert len(cycle) == 3
+    assert cycle[0] == cycle[-1]
+    assert graph.has_edge(cycle[0], cycle[1])
+    assert graph.has_edge(cycle[1], cycle[2])
+    assert validator.critical_path(graph) == ([], 0)
+
+
+def test_diamond_with_unequal_branches():
+    graph = nx.DiGraph([("A", "B"), ("A", "C"), ("B", "D"), ("C", "D")])
+    nx.set_node_attributes(graph, dict(A=2, B=3, C=7, D=1), "duration")
+    validator = CriticalPathGraphValidator()
+    assert validator.cycle(graph) == []
+    assert validator.critical_path(graph) == (["A", "C", "D"], 10)
