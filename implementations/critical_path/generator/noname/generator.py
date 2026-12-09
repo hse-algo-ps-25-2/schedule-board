@@ -1,4 +1,5 @@
 """Генератор метода критического пути"""
+
 import random
 from io import BytesIO
 
@@ -89,7 +90,7 @@ class GraphGenerator(GraphGeneratorBase):
             random.choice(components).append(vertex)
 
         for component in components:
-            color = "#{:06x}".format(random.randint(0, 0xFFFFFF))
+            color = f"#{random.randint(0, 0xFFFFFF):06x}"
 
             for vertex in component:
                 graph.nodes[vertex]["color"] = color
@@ -114,8 +115,6 @@ class GraphGenerator(GraphGeneratorBase):
             if len(component) == 1:
                 graph.add_edge(component[0], component[0])
             else:
-                component = random.choice(components)
-
                 cycle_size = random.randint(2, len(component))
                 cycle_vertices = random.sample(component, cycle_size)
 
@@ -123,5 +122,5 @@ class GraphGenerator(GraphGeneratorBase):
                     source = cycle_vertices[index]
                     target = cycle_vertices[(index + 1) % cycle_size]
                     graph.add_edge(source, target)
-        
+
         return GeneratedGraph(graph, _image(graph))

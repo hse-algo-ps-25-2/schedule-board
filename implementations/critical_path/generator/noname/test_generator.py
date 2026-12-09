@@ -41,7 +41,7 @@ def test_generator_returns_graph_and_image():
     assert isinstance(result, GeneratedGraph)
     assert isinstance(result.graph, nx.DiGraph)
     assert isinstance(result.image, bytes)
-    
+
     assert result.image.startswith(b"\x89PNG\r\n\x1a\n")
 
 
@@ -72,9 +72,7 @@ def test_vertex_names_are_unique_and_latin():
 
     assert len(names) == len(set(names))
     assert all(
-        isinstance(name, str)
-        and name
-        and all("a" <= char <= "z" for char in name)
+        isinstance(name, str) and name and all("a" <= char <= "z" for char in name)
         for name in names
     )
 
@@ -108,10 +106,7 @@ def test_each_component_has_one_color():
     graph = generate(vertex_count=20, component_count=4).graph
 
     for component in nx.weakly_connected_components(graph):
-        colors = {
-            graph.nodes[vertex]["color"]
-            for vertex in component
-        }
+        colors = {graph.nodes[vertex]["color"] for vertex in component}
         assert len(colors) == 1
 
 
@@ -120,10 +115,7 @@ def test_different_components_have_different_colors():
     graph = generate(vertex_count=20, component_count=4).graph
 
     component_colors = [
-        next(iter({
-            graph.nodes[vertex]["color"]
-            for vertex in component
-        }))
+        next(iter({graph.nodes[vertex]["color"] for vertex in component}))
         for component in nx.weakly_connected_components(graph)
     ]
 
@@ -181,9 +173,7 @@ def test_components_are_not_connected_to_each_other():
 
     components = list(nx.weakly_connected_components(graph))
     component_by_vertex = {
-        vertex: index
-        for index, component in enumerate(components)
-        for vertex in component
+        vertex: index for index, component in enumerate(components) for vertex in component
     }
 
     for source, target in graph.edges:
