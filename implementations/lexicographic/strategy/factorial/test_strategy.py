@@ -25,6 +25,7 @@ class TestLexicographicScheduleBuilder(unittest.TestCase):
 
         for executor, expected_lane in enumerate(expected_lanes):
             schedule_lane = schedule.get_schedule_for_executor(executor)
+            self.assertEqual(len(schedule_lane), schedule.duration)
             lane = [
                 (None if item.is_downtime else item.task_name, item.start, item.duration)
                 for item in schedule_lane
@@ -41,7 +42,7 @@ class TestLexicographicScheduleBuilder(unittest.TestCase):
         """Для пустого графа обе ленты содержат только завершающий простой"""
         schedule = self.builder.build(nx.DiGraph(), [])
 
-        self.assert_lexicographic_schedule(schedule, [None], [None])
+        self.assert_lexicographic_schedule(schedule, [], [])
 
     def test_single_task(self):
         """Единственная работа занимает один такт на первой ленте"""
@@ -52,7 +53,7 @@ class TestLexicographicScheduleBuilder(unittest.TestCase):
 
         schedule = self.builder.build(graph, [])
 
-        self.assert_lexicographic_schedule(schedule, ["A", None], [None, None])
+        self.assert_lexicographic_schedule(schedule, ["A"], [None])
 
     def test_four_independent_tasks(self):
         """Четыре независимые работы выполняются попарно в порядке приоритетов"""
@@ -68,7 +69,7 @@ class TestLexicographicScheduleBuilder(unittest.TestCase):
 
         schedule = self.builder.build(graph, [])
 
-        self.assert_lexicographic_schedule(schedule, ["D", "B", None], ["C", "A", None])
+        self.assert_lexicographic_schedule(schedule, ["D", "B"], ["C", "A"])
 
     def test_chain(self):
         """Работы в цепи выполняются последовательно одним исполнителем"""
@@ -77,7 +78,7 @@ class TestLexicographicScheduleBuilder(unittest.TestCase):
         schedule = self.builder.build(graph, [])
 
         self.assert_lexicographic_schedule(
-            schedule, ["C", "B", "A", None], [None, None, None, None]
+            schedule, ["C", "B", "A"], [None, None, None]
         )
 
     def test_waits_for_all_predecessors(self):
@@ -87,7 +88,7 @@ class TestLexicographicScheduleBuilder(unittest.TestCase):
         schedule = self.builder.build(graph, [])
 
         self.assert_lexicographic_schedule(
-            schedule, ["A", "C", "D", "E", None], [None, "B", None, None, None]
+            schedule, ["A", "C", "D", "E"], [None, "B", None, None]
         )
 
     def test_transitive_edges(self):
@@ -100,8 +101,8 @@ class TestLexicographicScheduleBuilder(unittest.TestCase):
 
         transitive_edges = [("A", "D")]
 
-        first_lane = ["E", "A", "B", "D", None]
-        second_lane = ["C", None, None, None, None]
+        first_lane = ["E", "A", "B", "D"]
+        second_lane = ["C", None, None, None]
 
         schedule = self.builder.build(graph, transitive_edges)
 
@@ -111,8 +112,8 @@ class TestLexicographicScheduleBuilder(unittest.TestCase):
         )
         self.assert_lexicographic_schedule(
             self.builder.build(graph, []),
-            ["A", "C", "B", "D", None],
-            ["E", None, None, None, None],
+            ["A", "C", "B", "D"],
+            ["E", None, None, None],
         )
 
     def test_optimal_duration(self):
@@ -122,7 +123,7 @@ class TestLexicographicScheduleBuilder(unittest.TestCase):
 
         schedule = self.builder.build(graph, [])
 
-        self.assert_lexicographic_schedule(schedule, ["B", "E", "F", None], ["A", "D", "C", None])
+        self.assert_lexicographic_schedule(schedule, ["B", "E", "F"], ["A", "D", "C"])
 
     def test_invalid_graph(self):
         """Для построения расписания нужен ориентированный граф"""
